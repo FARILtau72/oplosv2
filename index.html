@@ -1,0 +1,643 @@
+<!doctype html>
+<html lang="id" class="h-full">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#8B7355" />
+  <meta name="description" content="Aplikasi POS modern untuk bisnis minuman" />
+  <title>POS Teh</title>
+
+  <!-- Tailwind via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- PWA -->
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+
+  <!-- Custom CSS -->
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+    body { margin: 0; box-sizing: border-box; font-family: 'Inter', sans-serif; background: linear-gradient(135deg, #F5F1E8 0%, #E8DCC8 100%); }
+
+    .ripple { position: relative; overflow: hidden; transform: translateZ(0); }
+    .ripple::after { content: ''; position: absolute; top: 50%; left: 50%; width: 0; height: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.5); transform: translate(-50%, -50%); transition: width 0.6s, height 0.6s; }
+    .ripple:active::after { width: 300px; height: 300px; }
+    .ripple:active { transform: scale(0.98); }
+
+    .card-shadow { box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08); transition: all 0.3s ease; }
+    .card-shadow:hover { box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15); transform: translateY(-2px); }
+
+    .product-card { transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
+    .product-card:hover { transform: translateY(-4px) scale(1.02); box-shadow: 0 12px 32px rgba(79, 195, 247, 0.4); }
+    .product-card:active { transform: translateY(-2px) scale(0.98); }
+
+    .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
+    .scrollbar-hide::-webkit-scrollbar { display: none; }
+
+    /* Animations */
+    .fade-in { animation: fadeIn 0.2s ease-out; }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    .bounce-in { animation: bounceIn 0.5s cubic-bezier(0.68, -0.55, 0.265, 1.55); }
+    @keyframes bounceIn { 0% { opacity: 0; transform: scale(0.3); } 50% { transform: scale(1.05); } 100% { opacity: 1; transform: scale(1); } }
+    .shake { animation: shake 0.5s ease-out; }
+    @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-10px); } 75% { transform: translateX(10px); } }
+  </style>
+</head>
+<body class="h-full">
+  <div id="app" class="h-full w-full overflow-auto">
+    <!-- Header -->
+    <header class="sticky top-0 z-50" style="background: #8B7355;">
+      <div class="max-w-7xl mx-auto px-4 py-4">
+        <div class="flex items-center justify-between">
+          <h1 id="app-title" class="text-2xl font-bold" style="color: #FFF8E7;">Teh Segar</h1>
+          <div class="flex gap-2">
+            <button id="nav-pos" class="px-4 py-2 rounded-lg font-medium transition-all" style="background: rgba(255, 248, 231, 0.2); color: #FFF8E7;">💰 POS</button>
+            <button id="nav-products" class="px-4 py-2 rounded-lg font-medium transition-all" style="color: #FFF8E7;">📦 Produk</button>
+            <button id="nav-reports" class="px-4 py-2 rounded-lg font-medium transition-all" style="color: #FFF8E7;">📊 Laporan</button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="max-w-7xl mx-auto px-4 py-6">
+      <!-- POS Section (default) -->
+      <div id="pos-section" class="space-y-6">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div class="lg:col-span-2">
+            <div class="card-shadow rounded-2xl p-6" style="background: #FFFFFF;">
+              <h2 class="text-xl font-bold mb-4" style="color: #3E2723;">Pilih Produk</h2>
+              <div id="product-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                <!-- Produk akan muncul di sini -->
+              </div>
+              <div id="empty-products" class="text-center py-12" style="color: #8B7355;">
+                <p class="text-lg mb-2">📦 Belum ada produk</p>
+                <p class="text-sm">Tambahkan produk di menu Produk</p>
+              </div>
+            </div>
+          </div>
+          <div class="lg:col-span-1">
+            <div class="card-shadow rounded-2xl p-6 sticky top-24" style="background: #FFFFFF;">
+              <h2 class="text-xl font-bold mb-4" style="color: #3E2723;">Keranjang</h2>
+              <div id="cart-items" class="space-y-3 mb-4 max-h-64 overflow-y-auto scrollbar-hide"></div>
+              <div id="empty-cart" class="text-center py-8" style="color: #8B7355;">🛒 Keranjang kosong</div>
+              <div class="border-t pt-4 space-y-3" style="border-color: #E8DCC8;">
+                <div class="flex justify-between items-center">
+                  <span class="font-medium" style="color: #5D4037;">Total:</span>
+                  <span id="cart-total" class="text-2xl font-bold" style="color: #3E2723;">Rp0</span>
+                </div>
+                <div>
+                  <label class="block text-sm font-medium mb-2" style="color: #5D4037;">Uang Dibayar</label>
+                  <input type="number" id="payment-input" placeholder="0" class="w-full px-4 py-3 rounded-xl border-2" style="border-color: #E8DCC8; background: #FFF8E7;">
+                  <div class="grid grid-cols-4 gap-2 mt-2">
+                    <button type="button" onclick="setPayment(10000)" class="px-2 py-1.5 rounded text-xs font-bold" style="background: #E8DCC8; color: #5D4037;">10rb</button>
+                    <button type="button" onclick="setPayment(20000)" class="px-2 py-1.5 rounded text-xs font-bold" style="background: #E8DCC8; color: #5D4037;">20rb</button>
+                    <button type="button" onclick="setPayment(50000)" class="px-2 py-1.5 rounded text-xs font-bold" style="background: #E8DCC8; color: #5D4037;">50rb</button>
+                    <button type="button" onclick="setPaymentExact()" class="px-2 py-1.5 rounded text-xs font-bold" style="background: #6B9B37; color: #FFFFFF;">Pas</button>
+                  </div>
+                </div>
+                <div class="flex justify-between items-center p-3 rounded-xl" style="background: #F5F1E8;">
+                  <span class="font-medium" style="color: #5D4037;">Kembalian:</span>
+                  <span id="change-amount" class="text-xl font-bold" style="color: #6B9B37;">Rp0</span>
+                </div>
+                <button id="checkout-btn" class="w-full py-3 rounded-xl font-bold text-white disabled:opacity-50" style="background: linear-gradient(135deg, #8B7355, #6B5644);" disabled>💰 Selesaikan Transaksi</button>
+                <button id="clear-cart-btn" class="w-full py-2 rounded-xl font-medium" style="background: #FFF8E7; color: #8B7355;">🗑️ Kosongkan Keranjang</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Products Section (hidden by default) -->
+      <div id="products-section" class="hidden space-y-6">
+        <div class="card-shadow rounded-2xl p-6" style="background: #FFFFFF;">
+          <h2 class="text-xl font-bold mb-4" style="color: #3E2723;">Tambah Produk Baru</h2>
+          <form id="add-product-form" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-sm font-medium mb-2" style="color: #5D4037;">Nama Produk</label>
+              <input type="text" id="product-name" required placeholder="Teh Dingin" class="w-full px-4 py-3 rounded-xl border-2" style="border-color: #E8DCC8; background: #FFF8E7;">
+            </div>
+            <div>
+              <label class="block text-sm font-medium mb-2" style="color: #5D4037;">Harga</label>
+              <input type="number" id="product-price" required placeholder="5000" class="w-full px-4 py-3 rounded-xl border-2" style="border-color: #E8DCC8; background: #FFF8E7;">
+            </div>
+            <div class="sm:col-span-2">
+              <button type="submit" class="w-full py-3 rounded-xl font-bold text-white" style="background: linear-gradient(135deg, #8B7355, #6B5644);">➕ Tambah Produk</button>
+            </div>
+          </form>
+        </div>
+        <div class="card-shadow rounded-2xl p-6" style="background: #FFFFFF;">
+          <h2 class="text-xl font-bold mb-4" style="color: #3E2723;">Daftar Produk</h2>
+          <div id="product-list" class="space-y-3"></div>
+          <div id="empty-product-list" class="text-center py-8" style="color: #8B7355;">📦 Belum ada produk</div>
+        </div>
+      </div>
+
+      <!-- Reports Section (hidden by default) -->
+      <div id="reports-section" class="hidden space-y-6">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="card-shadow rounded-2xl p-4" style="background: linear-gradient(135deg, #6B9B37, #558B2F);">
+            <div class="flex items-center justify-between mb-1"><span class="text-xs" style="color: rgba(255,255,255,0.9);">Pemasukan Hari Ini</span> <span>💰</span></div>
+            <p id="today-income" class="text-2xl font-bold" style="color: #FFFFFF;">Rp0</p>
+          </div>
+          <div class="card-shadow rounded-2xl p-4" style="background: linear-gradient(135deg, #8B7355, #6B5644);">
+            <div class="flex items-center justify-between mb-1"><span class="text-xs" style="color: rgba(255,255,255,0.9);">Transaksi Hari Ini</span> <span>🧾</span></div>
+            <p id="today-transactions" class="text-2xl font-bold" style="color: #FFFFFF;">0</p>
+          </div>
+          <div class="card-shadow rounded-2xl p-4" style="background: linear-gradient(135deg, #D4A574, #B8935A);">
+            <div class="flex items-center justify-between mb-1"><span class="text-xs" style="color: rgba(255,255,255,0.9);">Total Item Terjual</span> <span>🥤</span></div>
+            <p id="today-items" class="text-2xl font-bold" style="color: #FFFFFF;">0</p>
+          </div>
+          <div class="card-shadow rounded-2xl p-4" style="background: linear-gradient(135deg, #A0826D, #8B6F5C);">
+            <div class="flex items-center justify-between mb-1"><span class="text-xs" style="color: rgba(255,255,255,0.9);">Rata-rata per Transaksi</span> <span>📊</span></div>
+            <p id="today-average" class="text-2xl font-bold" style="color: #FFFFFF;">Rp0</p>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div class="card-shadow rounded-2xl p-4" style="background: linear-gradient(135deg, #E53935, #C62828);">
+            <div class="flex items-center justify-between mb-1"><span class="text-xs" style="color: rgba(255,255,255,0.9);">Kas Keluar Hari Ini</span> <span>💸</span></div>
+            <p id="today-expenses" class="text-2xl font-bold" style="color: #FFFFFF;">Rp0</p>
+          </div>
+          <div class="card-shadow rounded-2xl p-4" style="background: linear-gradient(135deg, #1976D2, #1565C0);">
+            <div class="flex items-center justify-between mb-1"><span class="text-xs" style="color: rgba(255,255,255,0.9);">Kas Bersih Hari Ini</span> <span>💵</span></div>
+            <p id="today-net" class="text-2xl font-bold" style="color: #FFFFFF;">Rp0</p>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <button id="export-today-btn" class="card-shadow rounded-xl p-3 font-bold text-white" style="background: #4FC3F7;">📥 Ekspor Hari Ini (CSV)</button>
+          <button id="export-all-btn" class="card-shadow rounded-xl p-3 font-bold text-white" style="background: #29B6F6;">📥 Ekspor Semua (CSV)</button>
+          <button id="share-wa-btn" class="card-shadow rounded-xl p-3 font-bold text-white" style="background: #25D366;">📲 Kirim ke WhatsApp</button>
+        </div>
+        <div class="card-shadow rounded-2xl p-6" style="background: #FFFFFF;">
+          <h2 class="text-xl font-bold mb-4" style="color: #0277BD;">💸 Tambah Kas Keluar</h2>
+          <form id="add-expense-form" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-sm font-medium mb-2" style="color: #01579B;">Keterangan</label>
+              <input type="text" id="expense-desc" required placeholder="Beli gula, bayar listrik" class="w-full px-4 py-3 rounded-xl border-2" style="border-color: #B3E5FC; background: #FFFFFF;">
+            </div>
+            <div>
+              <label class="block text-sm font-medium mb-2" style="color: #01579B;">Jumlah</label>
+              <input type="number" id="expense-amount" required placeholder="50000" class="w-full px-4 py-3 rounded-xl border-2" style="border-color: #B3E5FC; background: #FFFFFF;">
+            </div>
+            <div class="sm:col-span-2">
+              <button type="submit" class="w-full py-3 rounded-xl font-bold text-white" style="background: #E53935;">➕ Catat Kas Keluar</button>
+            </div>
+          </form>
+        </div>
+        <div class="card-shadow rounded-2xl p-6" style="background: #FFFFFF;">
+          <h2 class="text-xl font-bold mb-4" style="color: #0277BD;">Riwayat Kas Keluar Hari Ini</h2>
+          <div id="expense-history" class="space-y-3 max-h-64 overflow-y-auto scrollbar-hide"></div>
+          <div id="empty-expenses" class="text-center py-8" style="color: #0288D1;">💸 Belum ada kas keluar hari ini</div>
+        </div>
+        <div class="card-shadow rounded-2xl p-6" style="background: #FFFFFF;">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="text-xl font-bold" style="color: #0277BD;">Riwayat Transaksi</h2>
+            <select id="filter-date" class="px-3 py-1.5 rounded-xl border-2 text-sm" style="border-color: #B3E5FC;">
+              <option value="today">Hari Ini</option>
+              <option value="all">Semua</option>
+            </select>
+          </div>
+          <div id="transaction-history" class="space-y-3 max-h-96 overflow-y-auto scrollbar-hide"></div>
+          <div id="empty-history" class="text-center py-8" style="color: #0288D1;">📋 Belum ada transaksi</div>
+        </div>
+      </div>
+    </main>
+
+    <!-- Toast & Banners -->
+    <div id="success-toast" class="hidden fixed bottom-6 right-6 card-shadow rounded-xl p-4 fade-in z-50" style="background: #4FC3F7; color: #FFFFFF; max-width: 300px;">
+      <div class="flex items-center gap-3">
+        <span class="text-2xl">✅</span>
+        <span id="toast-message" class="font-medium"></span>
+      </div>
+    </div>
+
+    <div id="install-banner" class="hidden fixed bottom-6 left-4 right-4 card-shadow rounded-2xl p-4 bounce-in" style="background: linear-gradient(135deg, #4FC3F7, #29B6F6); z-index: 9999; max-width: 600px; margin: 0 auto;">
+      <div class="flex flex-col gap-2">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2 flex-1">
+            <span class="text-3xl">📱</span>
+            <div>
+              <p class="font-bold text-sm" style="color: #FFFFFF;">Install POS Teh</p>
+              <p class="text-xs" style="color: rgba(255,255,255,0.9);">Akses cepat dari home screen!</p>
+            </div>
+          </div>
+          <button onclick="closeInstallBanner()" class="px-2 py-1 rounded text-lg font-bold" style="background: rgba(255,255,255,0.2); color: #FFFFFF;">✕</button>
+        </div>
+        <div class="flex gap-2">
+          <button onclick="installPWA()" class="flex-1 py-2 px-3 rounded font-bold" style="background: #FFFFFF; color: #0277BD;">⬇️ Install Sekarang</button>
+          <button onclick="closeInstallBanner()" class="px-3 py-2 rounded font-medium" style="background: rgba(255,255,255,0.2); color: #FFFFFF;">Nanti</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="install-success" class="hidden fixed top-6 left-4 right-4 card-shadow rounded-xl p-3 bounce-in z-50" style="background: #4FC3F7; color: #FFFFFF; max-width: 400px; margin: 0 auto;">
+      <div class="flex items-center gap-2">
+        <span class="text-2xl">✅</span>
+        <div>
+          <p class="font-bold text-sm">Berhasil!</p>
+          <p class="text-xs" style="color: rgba(255,255,255,0.9);">POS Teh siap diinstall</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Script JS (inline biar simpel) -->
+  <script>
+    // ========== SEMUA LOGIKA JS DI SINI ==========
+    const defaultConfig = { app_title: 'Teh Segar', currency_symbol: 'Rp' };
+    let config = { ...defaultConfig };
+    let products = JSON.parse(localStorage.getItem('pos_products') || '[]');
+    let transactions = JSON.parse(localStorage.getItem('pos_transactions') || '[]');
+    let expenses = JSON.parse(localStorage.getItem('pos_expenses') || '[]');
+    let cart = [];
+
+    // Navigation
+    function showSection(name) {
+      ['pos', 'products', 'reports'].forEach(id => {
+        document.getElementById(id + '-section').classList.toggle('hidden', id !== name);
+        document.getElementById('nav-' + id).style.background = id === name ? 'rgba(255, 248, 231, 0.2)' : 'transparent';
+      });
+      if (name === 'pos') renderProductGrid();
+      if (name === 'products') renderProductList();
+      if (name === 'reports') renderReports();
+    }
+
+    // Attach nav
+    ['pos', 'products', 'reports'].forEach(id => {
+      document.getElementById('nav-' + id).addEventListener('click', () => showSection(id));
+    });
+
+    // Render functions
+    function renderProductGrid() {
+      const container = document.getElementById('product-grid');
+      const empty = document.getElementById('empty-products');
+      if (products.length === 0) {
+        container.innerHTML = '';
+        empty.classList.remove('hidden');
+        return;
+      }
+      empty.classList.add('hidden');
+      container.innerHTML = products.map(p => `
+        <button onclick="addToCart('${p.id}')" class="product-card card-shadow rounded-2xl p-4 text-left ripple" style="background: #E1F5FE;">
+          <div class="text-3xl mb-2">🥤</div>
+          <p class="font-bold" style="color: #0277BD;">${p.name}</p>
+          <p class="text-sm font-medium" style="color: #4FC3F7;">${formatPrice(p.price)}</p>
+        </button>
+      `).join('');
+    }
+
+    function addToCart(id) {
+      const p = products.find(p => p.id === id);
+      if (!p) return;
+      const item = cart.find(i => i.id === id);
+      if (item) item.quantity++;
+      else cart.push({ ...p, quantity: 1 });
+      renderCart();
+    }
+
+    function renderCart() {
+      const container = document.getElementById('cart-items');
+      const empty = document.getElementById('empty-cart');
+      const totalEl = document.getElementById('cart-total');
+      const btn = document.getElementById('checkout-btn');
+      if (cart.length === 0) {
+        container.innerHTML = '';
+        empty.classList.remove('hidden');
+        totalEl.textContent = formatPrice(0);
+        btn.disabled = true;
+        return;
+      }
+      empty.classList.add('hidden');
+      btn.disabled = false;
+      const total = cart.reduce((s, i) => s + i.price * i.quantity, 0);
+      totalEl.textContent = formatPrice(total);
+      container.innerHTML = cart.map(i => `
+        <div class="flex items-center justify-between p-2 rounded-xl" style="background: #E1F5FE;">
+          <div class="flex-1">
+            <p class="font-medium text-sm" style="color: #0277BD;">${i.name}</p>
+            <p class="text-xs" style="color: #0288D1;">${formatPrice(i.price)}</p>
+          </div>
+          <div class="flex items-center gap-1">
+            <button onclick="updateQuantity('${i.id}', -1)" class="w-6 h-6 rounded font-bold" style="background: #B3E5FC; color: #01579B;">-</button>
+            <span class="w-6 text-center font-bold" style="color: #0277BD;">${i.quantity}</span>
+            <button onclick="updateQuantity('${i.id}', 1)" class="w-6 h-6 rounded font-bold" style="background: #4FC3F7; color: #FFFFFF;">+</button>
+          </div>
+        </div>
+      `).join('');
+      updateChange();
+    }
+
+    function updateQuantity(id, change) {
+      const item = cart.find(i => i.id === id);
+      if (!item) return;
+      item.quantity += change;
+      if (item.quantity <= 0) cart = cart.filter(i => i.id !== id);
+      renderCart();
+    }
+
+    function updateChange() {
+      const total = cart.reduce((s, i) => s + i.price * i.quantity, 0);
+      const payment = parseInt(document.getElementById('payment-input').value) || 0;
+      document.getElementById('change-amount').textContent = formatPrice(Math.max(0, payment - total));
+    }
+
+    function setPayment(amount) {
+      document.getElementById('payment-input').value = amount;
+      updateChange();
+    }
+
+    function setPaymentExact() {
+      const total = cart.reduce((s, i) => s + i.price * i.quantity, 0);
+      document.getElementById('payment-input').value = total;
+      updateChange();
+    }
+
+    document.getElementById('payment-input').addEventListener('input', updateChange);
+
+    document.getElementById('checkout-btn').addEventListener('click', () => {
+      if (cart.length === 0) return;
+      const total = cart.reduce((s, i) => s + i.price * i.quantity, 0);
+      const payment = parseInt(document.getElementById('payment-input').value) || 0;
+      if (payment < total) {
+        const el = document.getElementById('payment-input');
+        el.classList.add('shake');
+        setTimeout(() => el.classList.remove('shake'), 500);
+        showToast('⚠️ Uang kurang!');
+        return;
+      }
+      transactions.push({
+        id: Date.now().toString(),
+        date: new Date().toISOString(),
+        items: [...cart],
+        total,
+        payment,
+        change: payment - total
+      });
+      localStorage.setItem('pos_transactions', JSON.stringify(transactions));
+      cart = [];
+      document.getElementById('payment-input').value = '';
+      renderCart();
+      showToast('✅ Transaksi berhasil!');
+    });
+
+    document.getElementById('clear-cart-btn').addEventListener('click', () => {
+      cart = [];
+      document.getElementById('payment-input').value = '';
+      renderCart();
+    });
+
+    // Products
+    document.getElementById('add-product-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = document.getElementById('product-name').value.trim();
+      const price = parseInt(document.getElementById('product-price').value);
+      if (name && price > 0) {
+        products.push({ id: Date.now().toString(), name, price });
+        localStorage.setItem('pos_products', JSON.stringify(products));
+        showToast('Produk ditambahkan!');
+        e.target.reset();
+        renderProductList();
+        renderProductGrid();
+      }
+    });
+
+    function renderProductList() {
+      const container = document.getElementById('product-list');
+      const empty = document.getElementById('empty-product-list');
+      if (products.length === 0) {
+        container.innerHTML = '';
+        empty.classList.remove('hidden');
+        return;
+      }
+      empty.classList.add('hidden');
+      container.innerHTML = products.map(p => `
+        <div class="flex items-center justify-between p-3 rounded-xl" style="background: #E1F5FE;">
+          <div>
+            <p class="font-bold" style="color: #0277BD;">${p.name}</p>
+            <p class="text-sm" style="color: #0288D1;">${formatPrice(p.price)}</p>
+          </div>
+          <button onclick="deleteProduct('${p.id}')" class="px-3 py-1 rounded font-medium" style="background: #FFE5E5; color: #C62828;">🗑️</button>
+        </div>
+      `).join('');
+    }
+
+    function deleteProduct(id) {
+      products = products.filter(p => p.id !== id);
+      localStorage.setItem('pos_products', JSON.stringify(products));
+      renderProductList();
+      renderProductGrid();
+      showToast('Produk dihapus!');
+    }
+
+    // Reports
+    function renderReports() {
+      const today = new Date().toDateString();
+      const todayTx = transactions.filter(t => new Date(t.date).toDateString() === today);
+      const todayExp = expenses.filter(e => new Date(e.date).toDateString() === today);
+      const income = todayTx.reduce((s, t) => s + t.total, 0);
+      const expTotal = todayExp.reduce((s, e) => s + e.amount, 0);
+      const net = income - expTotal;
+      const items = todayTx.reduce((s, t) => s + t.items.reduce((sum, i) => sum + i.quantity, 0), 0);
+      const avg = todayTx.length ? Math.round(income / todayTx.length) : 0;
+
+      document.getElementById('today-income').textContent = formatPrice(income);
+      document.getElementById('today-transactions').textContent = todayTx.length;
+      document.getElementById('today-items').textContent = items;
+      document.getElementById('today-average').textContent = formatPrice(avg);
+      document.getElementById('today-expenses').textContent = formatPrice(expTotal);
+      document.getElementById('today-net').textContent = formatPrice(net);
+
+      // Render expense history
+      const expHist = document.getElementById('expense-history');
+      const expEmpty = document.getElementById('empty-expenses');
+      if (todayExp.length === 0) {
+        expHist.innerHTML = '';
+        expEmpty.classList.remove('hidden');
+      } else {
+        expEmpty.classList.add('hidden');
+        expHist.innerHTML = todayExp.map(e => `
+          <div class="flex items-center justify-between p-2 rounded-xl" style="background: #FFE5E5;">
+            <div>
+              <p class="font-bold" style="color: #C62828;">${formatPrice(e.amount)}</p>
+              <p class="text-xs" style="color: #E53935;">${e.description}</p>
+            </div>
+            <button onclick="deleteExpense('${e.id}')" class="px-2 py-1 rounded text-xs" style="background: #FFFFFF; color: #C62828;">🗑️</button>
+          </div>
+        `).join('');
+      }
+
+      // Render transaction history
+      renderTransactionHistory('today');
+    }
+
+    function renderTransactionHistory(filter) {
+      let filtered = transactions;
+      if (filter === 'today') {
+        const today = new Date().toDateString();
+        filtered = transactions.filter(t => new Date(t.date).toDateString() === today);
+      }
+      const hist = document.getElementById('transaction-history');
+      const empty = document.getElementById('empty-history');
+      if (filtered.length === 0) {
+        hist.innerHTML = '';
+        empty.classList.remove('hidden');
+      } else {
+        empty.classList.add('hidden');
+        hist.innerHTML = filtered.map(t => {
+          const items = t.items.map(i => `${i.name} x${i.quantity}`).join(', ');
+          return `
+            <div class="p-3 rounded-xl card-shadow" style="background: #E1F5FE;">
+              <div class="flex justify-between mb-1">
+                <span class="font-bold" style="color: #0277BD;">${formatPrice(t.total)}</span>
+                <span class="text-xs" style="color: #0288D1;">${new Date(t.date).toLocaleString('id-ID')}</span>
+              </div>
+              <p class="text-xs" style="color: #01579B;">${items}</p>
+            </div>
+          `;
+        }).join('');
+      }
+    }
+
+    document.getElementById('filter-date').addEventListener('change', (e) => {
+      renderTransactionHistory(e.target.value);
+    });
+
+    // Expenses
+    document.getElementById('add-expense-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const desc = document.getElementById('expense-desc').value.trim();
+      const amount = parseInt(document.getElementById('expense-amount').value);
+      if (desc && amount > 0) {
+        expenses.push({ id: Date.now().toString(), date: new Date().toISOString(), description: desc, amount });
+        localStorage.setItem('pos_expenses', JSON.stringify(expenses));
+        showToast('Kas keluar dicatat!');
+        e.target.reset();
+        renderReports();
+      }
+    });
+
+    function deleteExpense(id) {
+      expenses = expenses.filter(e => e.id !== id);
+      localStorage.setItem('pos_expenses', JSON.stringify(expenses));
+      renderReports();
+      showToast('Kas keluar dihapus!');
+    }
+
+    // Export & Share
+    function exportToCSV(data, filename) {
+      if (!data.length) return showToast('❌ Tidak ada data');
+      let csv = '\uFEFFWaktu,Produk,Harga,Jumlah,Subtotal,Total,Pembayaran,Kembalian\n';
+      data.forEach(t => {
+        t.items.forEach(i => {
+          csv += `"${new Date(t.date).toLocaleString('id-ID')}","${i.name}",${i.price},${i.quantity},${i.price * i.quantity},${t.total},${t.payment},${t.change}\n`;
+        });
+      });
+      const blob = new Blob([csv], { type: 'text/csv' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${filename}_${new Date().toISOString().split('T')[0]}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('✅ CSV diunduh!');
+    }
+
+    document.getElementById('export-today-btn').addEventListener('click', () => {
+      const today = new Date().toDateString();
+      const todayTx = transactions.filter(t => new Date(t.date).toDateString() === today);
+      exportToCSV(todayTx, 'penjualan_hari_ini');
+    });
+
+    document.getElementById('export-all-btn').addEventListener('click', () => {
+      exportToCSV(transactions, 'penjualan_semua');
+    });
+
+    document.getElementById('share-wa-btn').addEventListener('click', () => {
+      const today = new Date().toDateString();
+      const todayTx = transactions.filter(t => new Date(t.date).toDateString() === today);
+      const todayExp = expenses.filter(e => new Date(e.date).toDateString() === today);
+      if (todayTx.length === 0 && todayExp.length === 0) return showToast('Tidak ada data hari ini');
+      const income = todayTx.reduce((s, t) => s + t.total, 0);
+      const expTotal = todayExp.reduce((s, e) => s + e.amount, 0);
+      const net = income - expTotal;
+      const items = todayTx.reduce((s, t) => s + t.items.reduce((sum, i) => sum + i.quantity, 0), 0);
+
+      let msg = `*Laporan Penjualan ${config.app_title}*\n📅 ${new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}\n========================\n`;
+      msg += `💰 *Pemasukan:* ${formatPrice(income)}\n💸 *Kas Keluar:* ${formatPrice(expTotal)}\n💵 *Kas Bersih:* ${formatPrice(net)}\n🧾 *Transaksi:* ${todayTx.length}\n📦 *Total Item:* ${items}\n\n`;
+
+      const sales = {};
+      todayTx.forEach(t => t.items.forEach(i => {
+        if (!sales[i.name]) sales[i.name] = { qty: 0, rev: 0 };
+        sales[i.name].qty += i.quantity;
+        sales[i.name].rev += i.price * i.quantity;
+      }));
+      if (Object.keys(sales).length) {
+        msg += `*Detail Penjualan:*\n`;
+        Object.entries(sales).forEach(([name, data]) => {
+          msg += `• ${name} x${data.qty} → ${formatPrice(data.rev)}\n`;
+        });
+      }
+      if (todayExp.length) {
+        msg += `\n*Detail Kas Keluar:*\n`;
+        todayExp.forEach(e => msg += `• ${e.description} → ${formatPrice(e.amount)}\n`);
+      }
+
+      window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
+    });
+
+    // Utils
+    function formatPrice(amount) {
+      return `${config.currency_symbol}${amount.toLocaleString('id-ID')}`;
+    }
+
+    function showToast(message) {
+      const t = document.getElementById('success-toast');
+      document.getElementById('toast-message').textContent = message;
+      t.classList.remove('hidden');
+      setTimeout(() => t.classList.add('hidden'), 3000);
+    }
+
+    // PWA
+    let deferredPrompt;
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      document.getElementById('install-banner').classList.remove('hidden');
+    });
+
+    window.installPWA = () => {
+      if (!deferredPrompt) {
+        showToast('Buka menu browser → "Tambah ke Layar Utama"');
+        return;
+      }
+      deferredPrompt.prompt();
+      deferredPrompt.userChoice.then(() => {
+        deferredPrompt = null;
+        showInstallSuccess();
+      });
+      closeInstallBanner();
+    };
+
+    function showInstallSuccess() {
+      const el = document.getElementById('install-success');
+      el.classList.remove('hidden');
+      setTimeout(() => el.classList.add('hidden'), 4000);
+    }
+
+    window.closeInstallBanner = () => {
+      document.getElementById('install-banner').classList.add('hidden');
+    };
+
+    // Init
+    showSection('pos');
+  </script>
+</body>
+</html>
